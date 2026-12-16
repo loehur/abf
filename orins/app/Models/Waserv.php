@@ -18,6 +18,9 @@ class Waserv extends Controller
     private const DEFAULT_URL = 'https://waserv.asiabarufoto.com';
     private const TABLE = 'md_waserver';
 
+    /** md_waserver sudah shutdown: semua request HTTP ke service dilewati. */
+    public const DIMATIKAN = true;
+
     private static $tableEnsured = false;
 
     // ------------------------------------------------------------------ config
@@ -51,6 +54,15 @@ class Waserv extends Controller
     /** ['ok'=>bool, 'code'=>int, 'error'=>string, 'data'=>array|null] */
     public function request($method, $path, $payload = [], $query = [], $timeout = 12)
     {
+        if (self::DIMATIKAN) {
+            return [
+                'ok' => false,
+                'code' => 0,
+                'error' => 'WhatsApp dinonaktifkan (server WhatsApp sudah tidak dipakai)',
+                'data' => null,
+            ];
+        }
+
         $url = $this->baseUrl() . '/' . ltrim((string) $path, '/');
         if (!empty($query)) {
             $url .= (strpos($url, '?') === false ? '?' : '&') . http_build_query($query);

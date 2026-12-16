@@ -21,8 +21,26 @@
  */
 class WA extends Controller
 {
+    /**
+     * md_waserver sudah dimatikan — semua pengiriman WhatsApp dilewati tanpa
+     * menghubungi service (tidak ada HTTP/timout yang membebani server).
+     * Ubah ke false bila layanan WhatsApp dipakai lagi.
+     */
+    private const WA_DIMATIKAN = true;
+
+    private function waMati()
+    {
+        return self::WA_DIMATIKAN
+            ? ['status' => true, 'skipped' => true, 'error' => '', 'session' => '', 'data' => null]
+            : null;
+    }
+
     function send_wa($token, $target, $text, $group = 0, $idToko = null, $jenis = null)
     {
+        if (self::WA_DIMATIKAN) {
+            return $this->waMati();
+        }
+
         $waserv = $this->model('Waserv');
 
         if ($idToko === null) {
@@ -51,6 +69,10 @@ class WA extends Controller
      */
     function send_wa_pv($target, $text)
     {
+        if (self::WA_DIMATIKAN) {
+            return $this->waMati();
+        }
+
         $waserv = $this->model('Waserv');
 
         $session = '';
@@ -79,6 +101,10 @@ class WA extends Controller
      */
     function send_wa_afiliasi($target, $text, $idToko = null)
     {
+        if (self::WA_DIMATIKAN) {
+            return $this->waMati();
+        }
+
         $waserv = $this->model('Waserv');
 
         if ($idToko === null) {
