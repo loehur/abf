@@ -1,0 +1,7 @@
+.htaccess
+app/Config/*
+!app/Config/PV.example.php
+*copy*
+error_log
+logs/
+*ENC_PRIVATE*

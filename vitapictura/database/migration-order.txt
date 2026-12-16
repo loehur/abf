@@ -1,0 +1,23 @@
+Apply against a fresh Vita Pictura database, in this exact order:
+
+001_customer_identity_and_addresses.sql
+002_catalog.sql
+003_product_configurations_and_uploads.sql
+004_cart.sql
+005_orders_and_shipping.sql
+006_payments.sql
+007_order_fulfillment.sql
+008_legacy_detail.sql
+009_address_wilayah.sql
+010_settings.sql
+011_delivery_biteship.sql
+012_orders_admin_note.sql
+013_media_library.sql
+014_order_admin_cs.sql
+015_payments_expiry.sql
+016_order_item_note.sql
+017_events.sql
+018_event_whitelist.sql
+019_product_free_photo_quota.sql
+
+Run the demo seed files only in local development. Never run them in staging or production.

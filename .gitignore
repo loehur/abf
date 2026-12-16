@@ -1,0 +1,50 @@
+# ============================================================
+# abf monorepo .gitignore
+# ============================================================
+
+# --- Kredensial & rahasia (JANGAN pernah commit) ---
+Env.php
+**/Env.php
+**/app/Config/DBC.php
+**/DBC.php
+orins/app/Config/PV.php
+orins/app/Config/AI.php
+.env
+.env.*
+*.pem
+*.key
+
+# --- Library pihak ketiga / arsip besar ---
+# /assets/ = gudang library bersama (1.2G, ada zip >100MB) -> hanya di root
+/assets/
+node_modules/
+**/node_modules/
+orins/vendor/
+**/vendor/composer/
+*.zip
+
+# --- Runtime: uploads, storage, logs ---
+uploads/
+**/uploads/
+storage/
+**/storage/
+logs/
+**/logs/
+*.log
+error_log
+*.bak
+.user.ini
+**/.well-known/
+
+# --- Database dump (migrasi kecil tetap ikut lewat git add -f) ---
+*.sql
+
+# --- Lain-lain ---
+*.apk
+*.aab
+.DS_Store
+Thumbs.db
+.opencode/
+.serena/
+.agents/
+.cursor/

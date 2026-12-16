@@ -1,0 +1,4 @@
+/* System fonts only — no external font CDN */
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
