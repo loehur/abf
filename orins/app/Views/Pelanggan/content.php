@@ -124,18 +124,31 @@ if ($id_pelanggan_jenis == 1) {
             "dom": "lfrti"
         });
     })
+    var simpanPelanggan = false;
     $("form").on("submit", function(e) {
         e.preventDefault();
+        if (simpanPelanggan) {
+            return false;
+        }
+        var form = $(this);
+        var tombol = form.find('button[type="submit"]');
+        simpanPelanggan = true;
+        tombol.prop("disabled", true);
         $.ajax({
-            url: $(this).attr('action'),
-            data: $(this).serialize(),
-            type: $(this).attr("method"),
+            url: form.attr('action'),
+            data: form.serialize(),
+            type: form.attr("method"),
             success: function(result) {
                 if (result == 0) {
+                    form[0].reset();
                     content();
                 } else {
                     alert(result);
                 }
+            },
+            complete: function() {
+                simpanPelanggan = false;
+                tombol.prop("disabled", false);
             },
         });
     });

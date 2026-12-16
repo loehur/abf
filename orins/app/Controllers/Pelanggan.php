@@ -63,25 +63,53 @@ class Pelanggan extends Controller
 
    function add($id_pelanggan_jenis)
    {
-      $hp = $_POST['hp'];
-      $nama = strtoupper($_POST['nama']);
+      $id_toko = (int)$this->userData['id_toko'];
+      $id_pelanggan_jenis = (int)$id_pelanggan_jenis;
+      $hp = addslashes(trim($_POST['hp'] ?? ''));
+      $nama = strtoupper(addslashes(trim($_POST['nama'] ?? '')));
 
-      if ($id_pelanggan_jenis == 2) {
-         $usaha = $_POST['usaha'];
-         $alamat = $_POST['alamat'];
-         $cols = 'id_toko, nama, no_hp, usaha, alamat, id_pelanggan_jenis';
-         $vals = "'" . $this->userData['id_toko'] . "','" . $nama . "','" . $hp . "','" . $usaha . "','" . $alamat . "'," . $id_pelanggan_jenis;
-      } else {
-         $cols = 'id_toko, nama, no_hp, id_pelanggan_jenis';
-         $vals = "'" . $this->userData['id_toko'] . "','" . $nama . "','" . $hp . "'," . $id_pelanggan_jenis;
+      if ($nama === '' || $id_pelanggan_jenis <= 0) {
+         echo "Data tidak valid";
+         exit();
       }
 
-      $do = $this->db(0)->insertCols('pelanggan', $cols, $vals);
-      if ($do['errno'] == 0) {
-         $this->model('Log')->write($this->userData['user'] . " Add Pelanggan Success!");
-         echo 0;
-      } else {
-         echo $do['error'];
+      // Keamanan ekstra: kunci per (toko + nama + hp + jenis) supaya klik ganda /
+      // request bersamaan tidak bisa menyisipkan pelanggan yang sama dua kali.
+      $kunci = "pelanggan_add_" . $id_toko . "_" . md5($nama . "|" . $hp . "|" . $id_pelanggan_jenis);
+      $lock = $this->db(0)->scalar("SELECT GET_LOCK('" . $kunci . "', 5)");
+
+      try {
+         $dup = $this->db(0)->get_where_row(
+            'pelanggan',
+            "id_toko = " . $id_toko . " AND UPPER(nama) = '" . $nama . "' AND no_hp = '" . $hp
+               . "' AND id_pelanggan_jenis = " . $id_pelanggan_jenis . " AND en = 1"
+         );
+         if (isset($dup['id_pelanggan'])) {
+            echo "Pelanggan sudah terdaftar";
+            return;
+         }
+
+         if ($id_pelanggan_jenis == 2) {
+            $usaha = addslashes(trim($_POST['usaha'] ?? ''));
+            $alamat = addslashes(trim($_POST['alamat'] ?? ''));
+            $cols = 'id_toko, nama, no_hp, usaha, alamat, id_pelanggan_jenis';
+            $vals = "'" . $id_toko . "','" . $nama . "','" . $hp . "','" . $usaha . "','" . $alamat . "'," . $id_pelanggan_jenis;
+         } else {
+            $cols = 'id_toko, nama, no_hp, id_pelanggan_jenis';
+            $vals = "'" . $id_toko . "','" . $nama . "','" . $hp . "'," . $id_pelanggan_jenis;
+         }
+
+         $do = $this->db(0)->insertCols('pelanggan', $cols, $vals);
+         if ($do['errno'] == 0) {
+            $this->model('Log')->write($this->userData['user'] . " Add Pelanggan Success!");
+            echo 0;
+         } else {
+            echo $do['error'];
+         }
+      } finally {
+         if ($lock == 1) {
+            $this->db(0)->scalar("SELECT RELEASE_LOCK('" . $kunci . "')");
+         }
       }
    }
 
