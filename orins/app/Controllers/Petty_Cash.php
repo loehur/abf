@@ -155,16 +155,8 @@ class Petty_Cash extends Controller
          exit();
       }
 
-      // Anti double: nominal + jenis + tanggal nota sama di hari input yang sama
-      $today = date('Y-m-d');
-      $dupDay = "id_sumber = " . $idToko . " AND tipe = 2 AND id_target = " . $jenis
-         . " AND jumlah = " . $jumlah . " AND tanggal = '" . $tanggal . "'"
-         . " AND insertTime LIKE '" . $today . "%'";
-      if ($this->db(0)->count_where('kas_kecil', $dupDay) > 0) {
-         echo "Pemakaian dengan nominal/tanggal sama sudah diinput hari ini";
-         exit();
-      }
-
+      // Anti double: nominal + jenis + tanggal sama ALLOWED selama note berbeda.
+      // Hanya blokir bila nominal + jenis + note + tanggal semuanya sama.
       $dupWhere = "id_sumber = " . $idToko . " AND tipe = 2 AND id_target = " . $jenis
          . " AND jumlah = " . $jumlah . " AND note = '" . $note . "' AND tanggal = '" . $tanggal . "'";
       if ($this->recentKasKecilDuplicate($dupWhere, 90)) {
