@@ -275,13 +275,15 @@
                                 if ($dh['cs_to'] <> 0) {
                                     $cs_to = $this->dKaryawanAll[$dh['cs_to']]['nama'];
                                 }
+                                $dRef = $data['ref'][$ref] ?? [];
+                                $mark = strtoupper((string) ($dRef['mark'] ?? ''));
                                 ?>
                                 <tr class="">
                                     <td colspan="5" class="table-light <?= ($dateTime == $today) ? 'border-bottom border-success' : 'border-bottom border-warning' ?>">
                                         <table class="w-100 p-0 m-0 ">
                                             <tr>
                                                 <td>
-                                                    <span class="text-danger"><?= substr($ref, -5) ?></span> <b><span class="text-success"><?= $in_toko ?></span><?= strtoupper($pelanggan) ?></b> #<?= substr($data['pelanggan'][$id_pelanggan]['id_pelanggan'], 2) ?> <small><?= $no_pelanggan ?></small>
+                                                    <span class="text-danger"><?= substr($ref, -5) ?></span> <b><span class="text-success"><?= $in_toko ?></span><?= strtoupper($pelanggan) ?></b> <?php if ($mark !== '') { ?><small><span class="fw-bold text-success"><?= htmlspecialchars($mark) ?></span></small> <?php } ?>#<?= substr($data['pelanggan'][$id_pelanggan]['id_pelanggan'], 2) ?> <small><?= $no_pelanggan ?></small>
                                                 </td>
                                                 <td class="text-end text-purple"><small><b><?= strtoupper($cs) ?></b></span></small></td>
                                                 <td class="text-end ps-1" style="width: 1%; white-space:nowrap"><small><?= substr($dh['insertTime'], 2, -3) ?></small></td>

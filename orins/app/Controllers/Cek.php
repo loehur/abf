@@ -59,6 +59,9 @@ class Cek extends Controller
          $where_2 = "id_toko = " . $this->userData['id_toko'] . " AND jenis_transaksi = 1 AND ref_transaksi IN (" . $ref_list . ") GROUP BY ref_bayar";
          $data['r_kas'] = $this->db(0)->get_cols_where('kas', $cols, $where_2, 1);
 
+         // Mark per ref (sama seperti Data_Operasi/index).
+         $data['ref'] = $this->db(0)->get_where('ref', "ref IN (" . $ref_list . ")", 'ref');
+
          $where = "id_toko = " . $this->userData['id_toko'] . " AND ref_transaksi IN (" . $ref_list . ")";
          $data['diskon'] = $this->db(0)->get_where('xtra_diskon', $where);
 
