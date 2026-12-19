@@ -68,7 +68,7 @@ class Pelanggan extends Controller
       $hp = addslashes(trim($_POST['hp'] ?? ''));
       $nama = strtoupper(addslashes(trim($_POST['nama'] ?? '')));
 
-      if ($nama === '' || $id_pelanggan_jenis <= 0) {
+      if ($nama === '' || !in_array($id_pelanggan_jenis, [0, 1, 2, 3], true)) {
          echo "Data tidak valid";
          exit();
       }
