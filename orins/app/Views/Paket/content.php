@@ -502,7 +502,7 @@ $total_item = 0;
             type: "POST",
             success: function(res) {
                 if (res == 0) {
-                    content(<?= $id_pelanggan_jenis ?>, <?= $data['ref'] ?>);
+                    content(<?= $id_pelanggan_jenis ?>, <?= json_encode((string) $data['ref']) ?>);
                 } else {
                     alert(res);
                 }
@@ -520,7 +520,7 @@ $total_item = 0;
             type: "POST",
             success: function(res) {
                 if (res == 0) {
-                    content(<?= $id_pelanggan_jenis ?>, <?= $data['ref'] ?>);
+                    content(<?= $id_pelanggan_jenis ?>, <?= json_encode((string) $data['ref']) ?>);
                 } else {
                     alert(res);
                 }
@@ -552,7 +552,7 @@ $total_item = 0;
             type: $form.attr("method"),
             success: function(res) {
                 if (res == 0) {
-                    content(<?= $id_pelanggan_jenis ?>, <?= $data['ref'] ?>);
+                    content(<?= $id_pelanggan_jenis ?>, <?= json_encode((string) $data['ref']) ?>);
                 } else if (res == 1) {
                     var parse = $("select[name=id_pelanggan]").val();
                     location.href = "<?= PV::BASE_URL ?>Data_Operasi/index/" + parse;
@@ -600,7 +600,7 @@ $total_item = 0;
                     type: 'POST',
                     success: function(res) {
                         if (res == 0) {
-                            content(<?= $id_pelanggan_jenis ?>, <?= $data['ref'] ?>);
+                            content(<?= $id_pelanggan_jenis ?>, <?= json_encode((string) $data['ref']) ?>);
                         } else {
                             alert(res);
                         }

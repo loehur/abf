@@ -53,7 +53,7 @@
             type: $form.attr("method"),
             success: function(res) {
                 if (res == 0) {
-                    content(<?= $data['id_pelanggan_jenis'] ?>, <?= $data['ref'] ?>);
+                    content(<?= $data['id_pelanggan_jenis'] ?>, <?= json_encode((string) $data['ref']) ?>);
                 } else {
                     alert(res);
                     $form.data('submitting', false);

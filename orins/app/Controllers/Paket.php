@@ -51,6 +51,53 @@ class Paket extends Controller
       $this->v_viewer = "Layouts/viewer";
    }
 
+   /**
+    * Draft paket selalu terikat ke toko login supaya draft toko lain tidak
+    * ikut tersedot saat paket baru disimpan.
+    */
+   private function draftRef()
+   {
+      return (int) $this->userData['id_toko'] . 'draft';
+   }
+
+   /**
+    * @return string|null null = draft milik toko lain (ditolak)
+    */
+   private function normalizePaketRef($ref)
+   {
+      $ref = trim((string) $ref);
+      $draft = $this->draftRef();
+      if ($ref === '') {
+         return $draft;
+      }
+      if (substr($ref, -5) === 'draft' && $ref !== $draft) {
+         return null;
+      }
+      return $ref;
+   }
+
+   private function isDraftRef($ref)
+   {
+      return substr((string) $ref, -5) === 'draft';
+   }
+
+   private function assertPaketAccess($ref)
+   {
+      $ref = trim((string) $ref);
+      if ($ref === '') {
+         return false;
+      }
+      if ($ref === $this->draftRef()) {
+         return true;
+      }
+      if ($this->isDraftRef($ref)) {
+         return false;
+      }
+      $row = $this->db(0)->get_where_row('paket_main', "id = '" . addslashes($ref) . "'");
+      return is_array($row) && !empty($row['id'])
+         && (int) ($row['id_toko'] ?? 0) === (int) $this->userData['id_toko'];
+   }
+
    public function index($jenis_pelanggan, $ref = "")
    {
       if ($jenis_pelanggan == 1) {
@@ -79,15 +126,31 @@ class Paket extends Controller
 
    function price_key()
    {
-      $id = $_POST['id'];
-      $tb = $_POST['tb'];
-      $ref = $_POST['ref'];
-      $primary = $_POST['primary'];
-      $up = $this->db(0)->update('paket_order', 'price_locker = 0', "paket_ref = '" . $ref . "'");
+      $ref = $this->normalizePaketRef($_POST['ref'] ?? '');
+      if ($ref === null || !$this->assertPaketAccess($ref)) {
+         echo "REF_MILIK_TOKO_LAIN";
+         return;
+      }
+
+      $id = (int) ($_POST['id'] ?? 0);
+      $tb = (string) ($_POST['tb'] ?? '');
+      $primary = (string) ($_POST['primary'] ?? '');
+      if ($id < 1 || !in_array($tb, ['paket_order', 'paket_mutasi'], true)
+         || !in_array($primary, ['id_order_data', 'id'], true)) {
+         echo "Data price lock tidak valid";
+         return;
+      }
+
+      $toko = (int) $this->userData['id_toko'];
+      $refSql = addslashes($ref);
+      $up = $this->db(0)->update('paket_order', 'price_locker = 0', "paket_ref = '" . $refSql . "' AND id_toko = " . $toko);
       if ($up['errno'] == 0) {
-         $up2 = $this->db(0)->update('paket_mutasi', 'price_locker = 0', "paket_ref = '" . $ref . "'");
+         $up2 = $this->db(0)->update('paket_mutasi', 'price_locker = 0', "paket_ref = '" . $refSql . "' AND id_sumber = " . $toko);
          if ($up2['errno'] == 0) {
-            $up3 = $this->db(0)->update($tb, 'price_locker = 1', $primary . " = '" . $id . "'");
+            $ownerWhere = $tb === 'paket_order'
+               ? "id_order_data = " . $id . " AND id_toko = " . $toko
+               : "id = " . $id . " AND id_sumber = " . $toko;
+            $up3 = $this->db(0)->update($tb, 'price_locker = 1', $ownerWhere);
             if ($up3['errno'] == 0) {
                echo 0;
             } else {
@@ -103,6 +166,12 @@ class Paket extends Controller
 
    public function content($parse = "", $ref = "")
    {
+      $ref = $this->normalizePaketRef($ref);
+      if ($ref === null || (!$this->isDraftRef($ref) && !$this->assertPaketAccess($ref))) {
+         $ref = $this->draftRef();
+      }
+      $refSql = addslashes($ref);
+
       $data['spk_pending'] = $this->db(0)->get('spk_pending', 'id');
       $data['main'] = $this->db(0)->get_where('paket_main', 'id_toko = ' . $this->userData['id_toko'], 'id');
       $data['ref'] = $ref;
@@ -110,10 +179,10 @@ class Paket extends Controller
       $data['produk_jasa'] = $this->db(0)->get_where('produk', "pj = " . $this->userData['id_toko'] . " ORDER BY freq DESC, id_produk");
 
       $data['id_jenis_pelanggan'] = $parse;
-      $where = "id_toko = " . $this->userData['id_toko'] . " AND paket_ref = '" . $ref . "'";
+      $where = "id_toko = " . $this->userData['id_toko'] . " AND paket_ref = '" . $refSql . "'";
       $data['order'] = $this->db(0)->get_where('paket_order', $where);
 
-      $whereBarang = "id_sumber = " . $this->userData['id_toko'] . " AND jenis = 2 AND paket_ref = '" . $ref . "'";
+      $whereBarang = "id_sumber = " . $this->userData['id_toko'] . " AND jenis = 2 AND paket_ref = '" . $refSql . "'";
       $data['order_barang'] = $this->db(0)->get_where('paket_mutasi', $whereBarang);
 
       $data['barang'] = $this->db(0)->get('master_barang', 'id');
@@ -189,6 +258,12 @@ class Paket extends Controller
 
    function add($afiliasi = 0, $pj = 0, $ref = '')
    {
+      $ref = $this->normalizePaketRef($ref);
+      if ($ref === null || !$this->assertPaketAccess($ref)) {
+         echo "REF_MILIK_TOKO_LAIN";
+         exit();
+      }
+
       if (!$this->claimAddIdempotency()) {
          echo 0;
          return;
@@ -383,8 +458,8 @@ class Paket extends Controller
 
    function add_barang($ref = "")
    {
-      $ref = trim((string) $ref);
-      if ($ref !== '' && !$this->assertRefOwner($ref)) {
+      $ref = $this->normalizePaketRef($ref);
+      if ($ref === null || !$this->assertPaketAccess($ref)) {
          echo "REF_MILIK_TOKO_LAIN";
          exit();
       }
@@ -446,6 +521,10 @@ class Paket extends Controller
 
    function load_detail_barang($produk, $id_pelanggan_jenis, $ref = "")
    {
+      $ref = $this->normalizePaketRef($ref);
+      if ($ref === null || (!$this->isDraftRef($ref) && !$this->assertPaketAccess($ref))) {
+         $ref = $this->draftRef();
+      }
       $data['stok'] = $this->data('Barang')->stok_data($produk, $this->userData['id_toko']);
       $data['id_pelanggan_jenis'] = $id_pelanggan_jenis;
       $data['ref'] = $ref;
@@ -519,24 +598,53 @@ class Paket extends Controller
 
    function save($id_pelanggan_jenis, $ref_s)
    {
-
-      $paket = $_POST['paket'];
-      $harga_paket = $_POST['harga_paket'];
+      $paket = (string) ($_POST['paket'] ?? '');
+      $harga_paket = $_POST['harga_paket'] ?? 0;
+      $myToko = (int) $this->userData['id_toko'];
+      $draftRef = $this->draftRef();
+      $ref_s = trim((string) $ref_s);
+      $isNew = ($ref_s === '' || $ref_s === $draftRef);
 
       $count_price_locker = 0;
-
       $total_harga = 0;
 
-      if ($ref_s == '') {
-         $ref = $this->userData['id_toko'] . date("ymdHi");
-         $ref_query = "''";  // Query untuk paket baru (paket_ref masih kosong)
+      if ($isNew) {
+         $ref = $myToko . date("ymdHi");
+         $suffix = 1;
+         while (is_array($this->db(0)->get_where_row('paket_main', "id = '" . addslashes($ref) . "'"))) {
+            $ref = $myToko . date("ymdHi") . $suffix;
+            $suffix++;
+         }
+         $ref_query = "'" . addslashes($draftRef) . "'";
       } else {
+         if (!$this->assertPaketAccess($ref_s)) {
+            echo "REF_MILIK_TOKO_LAIN";
+            exit();
+         }
          $ref = $ref_s;
-         $ref_query = "'" . $ref . "'";  // Query untuk paket existing
+         $ref_query = "'" . addslashes($ref) . "'";
       }
 
-      $where = "id_toko = " . $this->userData['id_toko'] . " AND paket_ref = " . $ref_query;
-      $data['order'] = $this->db(0)->get_where('paket_order', $where);
+      // Semua komponen harus milik toko login. Jangan pernah menyedot baris
+      // toko lain yang kebetulan memakai paket_ref yang sama.
+      $allOrder = $this->db(0)->get_where('paket_order', "paket_ref = " . $ref_query);
+      foreach ($allOrder as $do) {
+         if ((int) ($do['id_toko'] ?? 0) !== $myToko) {
+            echo "Komponen jasa #" . (int) $do['id_order_data'] . " (" . $do['produk'] . ") berasal dari toko lain. Hapus/perbaiki komponen tersebut sebelum menyimpan paket.";
+            exit();
+         }
+      }
+      $data['order'] = $allOrder;
+
+      $allMutasi = $this->db(0)->get_where('paket_mutasi', "paket_ref = " . $ref_query);
+      foreach ($allMutasi as $dm) {
+         if ((int) ($dm['id_sumber'] ?? 0) !== $myToko) {
+            echo "Komponen barang #" . (int) $dm['id'] . " (barang #" . (int) $dm['id_barang'] . ") berasal dari toko lain. Hapus/perbaiki komponen tersebut sebelum menyimpan paket.";
+            exit();
+         }
+      }
+      $data['mutasi'] = $allMutasi;
+      $data['barang'] = $this->db(0)->get('master_barang', 'id');
       $hargaByToko = [];
 
       $detail_harga = [];
@@ -576,10 +684,6 @@ class Paket extends Controller
          }
       }
 
-      $where = "id_sumber = " . $this->userData['id_toko'] . " AND paket_ref = " . $ref_query;
-      $data['mutasi'] = $this->db(0)->get_where('paket_mutasi', $where);
-      $data['barang'] = $this->db(0)->get('master_barang', 'id');
-
       foreach ($data['mutasi'] as $dm) {
          $db = $data['barang'][$dm['id_barang']];
          $total_harga += ($db['harga_' . $id_pelanggan_jenis] * $dm['qty']);
@@ -598,31 +702,34 @@ class Paket extends Controller
          die("Price Lock tidak Valid " . $count_price_locker);
       }
 
-      if ($ref_s == '') {
-         $vals = "'" . $ref . "'," . $this->userData['id_toko'] . ",'" . $paket . "'," . $harga_paket;
+      if ($isNew) {
+         $vals = "'" . addslashes($ref) . "'," . $myToko . ",'" . addslashes($paket) . "'," . $harga_paket;
          $in = $this->db(0)->insertCols('paket_main', 'id, id_toko, nama, harga_' . $id_pelanggan_jenis, $vals);
          if ($in['errno'] <> 0) {
             echo $in['error'];
             exit();
          }
       } else {
-         $set = "nama = '" . $paket . "', harga_" . $id_pelanggan_jenis . " = " . $harga_paket;
-         $up = $this->db(0)->update('paket_main', $set, "id = '" . $ref . "'");
+         $set = "nama = '" . addslashes($paket) . "', harga_" . $id_pelanggan_jenis . " = " . $harga_paket;
+         $up = $this->db(0)->update('paket_main', $set, "id = '" . addslashes($ref) . "' AND id_toko = " . $myToko);
          if ($up['errno'] <> 0) {
             echo $up['error'];
             exit();
          }
       }
 
-      if ($ref_s == '') {
-         $up = $this->db(0)->update('paket_order', "paket_ref = '" . $ref . "'", "paket_ref = ''",);
+      if ($isNew) {
+         $draftSql = addslashes($draftRef);
+         $up = $this->db(0)->update('paket_order', "paket_ref = '" . addslashes($ref) . "'", "paket_ref = '" . $draftSql . "' AND id_toko = " . $myToko);
          if ($up['errno'] == 0) {
-            $up2 = $this->db(0)->update('paket_mutasi', "paket_ref = '" . $ref . "'", "paket_ref = ''",);
+            $up2 = $this->db(0)->update('paket_mutasi', "paket_ref = '" . addslashes($ref) . "'", "paket_ref = '" . $draftSql . "' AND id_sumber = " . $myToko);
             if ($up2['errno'] <> 0) {
                echo $up2['error'];
+               exit();
             }
          } else {
             echo $up['error'];
+            exit();
          }
       }
 
@@ -668,6 +775,10 @@ class Paket extends Controller
 
    function load_aff($target, $ref = "", $id_pelanggan_jenis = "")
    {
+      $ref = $this->normalizePaketRef($ref);
+      if ($ref === null || (!$this->isDraftRef($ref) && !$this->assertPaketAccess($ref))) {
+         $ref = $this->draftRef();
+      }
       foreach ($this->dToko as $dt) {
          if ($dt['id_toko'] == $target) {
             $data['toko'] = $dt['nama_toko'];
